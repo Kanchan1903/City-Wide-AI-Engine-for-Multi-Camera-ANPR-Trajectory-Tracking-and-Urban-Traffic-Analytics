@@ -27,6 +27,9 @@ class ANPRPipeline:
         Process a single image through the complete ANPR pipeline.
         Returns a list of structured detection results.
         """
+        if image is None:
+            logger.warning(f"process_image called with None image for camera {camera_id}. Returning empty results.")
+            return []
         logger.info(f"Starting pipeline processing for camera {camera_id}. Image size: {image.shape}")
         
         results = []

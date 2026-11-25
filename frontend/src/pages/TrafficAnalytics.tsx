@@ -125,7 +125,7 @@ export default function TrafficAnalytics() {
  const vehicleTypeData = React.useMemo(() => {
    const counts: Record<string, number> = { 'Car': 0, 'SUV': 0, 'Truck': 0, 'Two Wheeler': 0, 'Bus': 0, 'Auto': 0, 'Others': 0 };
    validDets.forEach(d => {
-     const v = vehicles[d.vehicleId] || Object.values(vehicles).find(veh => veh.plate === d.plate);
+     const v = Object.values(vehicles).find(veh => veh.plate === d.plate);
      if (v && counts[v.type] !== undefined) {
        counts[v.type]++;
      } else {
