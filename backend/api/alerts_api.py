@@ -1,17 +1,21 @@
-from fastapi import APIRouter, HTTPException, Depends, WebSocket, WebSocketDisconnect
-from typing import Dict, Any, List
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
+from sqlalchemy.orm import Session
+from typing import List
+
+from database.database import get_db
+from models.all_models import Alert
+from schemas.api_schemas import AlertResponse
 
 router = APIRouter(
     tags=["alerts"]
 )
 
-@router.get("/api/alerts")
-async def get_alerts(limit: int = 5) -> List[Dict[str, Any]]:
+@router.get("/api/alerts", response_model=List[AlertResponse])
+def get_alerts(limit: int = 50, db: Session = Depends(get_db)):
     """
-    Returns recent alerts.
+    Returns recent alerts from the database.
     """
-    # TODO: fetch from DB
-    return []
+    return db.query(Alert).order_by(Alert.timestamp.desc()).limit(limit).all()
 
 @router.websocket("/ws/alerts")
 async def websocket_alerts(websocket: WebSocket):
@@ -22,7 +26,6 @@ async def websocket_alerts(websocket: WebSocket):
     try:
         while True:
             data = await websocket.receive_text()
-            # In a real system, we'd listen to a Redis pub/sub or DB trigger here
             await websocket.send_text(f"Message text was: {data}")
     except WebSocketDisconnect:
         pass

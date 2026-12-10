@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, AliasChoices
 from typing import Optional, List, Any
 from datetime import datetime
 from uuid import UUID
@@ -33,14 +33,14 @@ class ProcessingJobResponse(BaseModel):
 
 class JobStatusResponse(BaseModel):
     job_id: str
-    status: str
+    status: str = Field(validation_alias=AliasChoices("status", "processing_status"))
     total_frames: int
     total_detections: int
     start_time: datetime
     end_time: Optional[datetime] = None
     error_message: Optional[str] = None
     
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 class ReviewRequest(BaseModel):
     action: str # ACCEPT, REJECT, CORRECT

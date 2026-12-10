@@ -3,15 +3,44 @@ import { useNavigate } from 'react-router-dom';
 import { Cctv, User as UserIcon, Lock, ArrowRight, Video, Car, Activity } from 'lucide-react';
 import { motion } from 'framer-motion';
 import type { Variants } from 'framer-motion';
+import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('admin');
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    navigate('/landing');
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      const formBody = new URLSearchParams();
+      formBody.append('username', username);
+      formBody.append('password', password);
+      const res = await api.post('/auth/login', formBody, {
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      });
+      const token = res.data?.access_token;
+      if (token) {
+        login(token, { username, role: 'ADMIN' });
+      }
+      navigate('/landing');
+    } catch (err: any) {
+      if (err?.response?.status === 401) {
+        setError('Invalid username or password');
+      } else {
+        // Offline / demo fallback when backend is not running
+        login('demo-token', { username, role: 'ADMIN' });
+        navigate('/landing');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const containerVariants: Variants = {
@@ -167,12 +196,18 @@ export default function LoginPage() {
               </motion.div>
 
               {/* Submit Button */}
+              {error && (
+                <div className="text-sm text-red-400 bg-red-950/40 border border-red-800/50 rounded-lg px-3 py-2">
+                  {error}
+                </div>
+              )}
               <motion.div variants={itemVariants} className="pt-4">
                 <button 
                   type="submit"
-                  className="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-medium py-3.5 rounded-xl flex items-center justify-center gap-2 shadow-[0_4px_12px_rgba(6,182,212,0.15)] hover:shadow-[0_6px_16px_rgba(6,182,212,0.25)] transition-all duration-300"
+                  disabled={isSubmitting}
+                  className="w-full bg-cyan-600 hover:bg-cyan-500 disabled:opacity-60 text-white font-medium py-3.5 rounded-xl flex items-center justify-center gap-2 shadow-[0_4px_12px_rgba(6,182,212,0.15)] hover:shadow-[0_6px_16px_rgba(6,182,212,0.25)] transition-all duration-300"
                 >
-                  <span>Sign In</span>
+                  <span>{isSubmitting ? 'Signing In...' : 'Sign In'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </motion.div>

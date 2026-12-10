@@ -1,11 +1,13 @@
 import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import VehicleIntelligenceDrawer from './VehicleIntelligenceDrawer';
 import LiveCameraModal from './LiveCameraModal';
-import { Cctv, LayoutDashboard, BarChart2, Users, FileText, Calendar, Bell, Settings, LogOut } from 'lucide-react';
+import { Cctv, LayoutDashboard, BarChart2, Users, Calendar, Bell, Settings, LogOut } from 'lucide-react';
 import React from 'react';
+import { useAuth } from '../context/AuthContext';
 
 const Layout = () => {
   const navigate = useNavigate();
+  const { logout } = useAuth();
 
   return (
     <div className="min-h-screen w-full flex bg-[#020610] font-sans text-slate-300 selection:bg-cyan-500/30 relative">
@@ -26,7 +28,7 @@ const Layout = () => {
         </nav>
 
         <div className="mt-auto flex flex-col gap-8 items-center">
-          <button onClick={() => navigate('/')} className="text-slate-500 hover:text-cyan-400 transition-colors">
+          <button onClick={logout} title="Sign out" className="text-slate-500 hover:text-cyan-400 transition-colors">
             <LogOut size={24} />
           </button>
         </div>

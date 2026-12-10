@@ -1,5 +1,6 @@
 import os
 import uuid
+import logging
 import cv2
 import shutil
 import numpy as np
@@ -8,11 +9,13 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Backgro
 from sqlalchemy.orm import Session
 from pathlib import Path
 
-from database.database import get_db
-from models.all_models import Detection
+from database.database import get_db, SessionLocal
+from models.all_models import Detection, Vehicle, Camera
 from models.processing_models import ProcessingRun, ReviewAction
 from schemas.anpr_schemas import DetectionBase, ProcessingJobResponse, JobStatusResponse, ReviewRequest
 from services.pipeline import ANPRPipeline
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/anpr", tags=["ANPR"])
 _pipeline = None
@@ -36,13 +39,32 @@ def secure_filename(filename: str) -> str:
     ext = Path(filename).suffix.lower()
     return f"{uuid.uuid4().hex}{ext}"
 
+def _resolve_camera_id(db: Session, camera_id: str | None) -> str | None:
+    """Resolve camera_id against existing cameras to satisfy FK constraints."""
+    if not camera_id:
+        return None
+    for candidate in (camera_id, camera_id.replace("_", "-"), camera_id.replace("-", "_")):
+        if db.query(Camera).filter(Camera.id == candidate).first():
+            return candidate
+    return None
+
+def _ensure_vehicle(db: Session, plate_number: str | None) -> str | None:
+    """Ensure a Vehicle row exists for plate_number before inserting a Detection."""
+    if not plate_number:
+        return None
+    if not db.query(Vehicle).filter(Vehicle.plate_number == plate_number).first():
+        db.add(Vehicle(plate_number=plate_number))
+        db.flush()
+    return plate_number
+
 @router.post("/process-image", response_model=list[DetectionBase])
 async def process_image(file: UploadFile = File(...), camera_id: str = Form("CAM_UPLOAD"), db: Session = Depends(get_db)):
-    ext = Path(file.filename).suffix.lower()
+    filename = file.filename or "upload.jpg"
+    ext = Path(filename).suffix.lower()
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=400, detail="Invalid image extension.")
         
-    safe_name = secure_filename(file.filename)
+    safe_name = secure_filename(filename)
     file_path = UPLOAD_DIR / safe_name
     
     with open(file_path, "wb") as buffer:
@@ -59,16 +81,17 @@ async def process_image(file: UploadFile = File(...), camera_id: str = Form("CAM
     results = pipeline.process_image(img, camera_id=camera_id)
     
     saved_detections = []
+    resolved_camera_id = _resolve_camera_id(db, camera_id)
     
     # Save to DB
     for res in results:
-        # In a real system, save the crops here
         res["vehicle_image_url"] = f"/data/uploads/{safe_name}"
+        plate_num = _ensure_vehicle(db, res.get("plate_number"))
         
         det_record = Detection(
             detection_id=res["detection_id"],
-            camera_id=res["camera_id"],
-            plate_number=res.get("plate_number"),
+            camera_id=resolved_camera_id,
+            plate_number=plate_num,
             raw_ocr_text=res.get("raw_ocr_text"),
             normalized_plate_number=res.get("normalized_plate_number"),
             detection_confidence=res.get("plate_detection_confidence"),
@@ -89,10 +112,12 @@ async def process_image(file: UploadFile = File(...), camera_id: str = Form("CAM
     
     return saved_detections
 
-def process_video_background(job_id: str, file_path: str, camera_id: str, db: Session):
+def process_video_background(job_id: str, file_path: str, camera_id: str):
+    db = SessionLocal()
     try:
         run = db.query(ProcessingRun).filter(ProcessingRun.job_id == job_id).first()
-        if not run: return
+        if not run:
+            return
         
         run.processing_status = 'PROCESSING'
         db.commit()
@@ -102,14 +127,15 @@ def process_video_background(job_id: str, file_path: str, camera_id: str, db: Se
         
         frame_idx = 0
         all_detections = []
+        pipeline = get_pipeline()
         
         while cap.isOpened():
             ret, frame = cap.read()
-            if not ret: break
+            if not ret:
+                break
             
             # Simple frame skipping for MVP (process 1 frame per sec, assuming 30fps)
             if frame_idx % 30 == 0:
-                pipeline = get_pipeline()
                 results = pipeline.process_image(frame, camera_id=camera_id)
                 all_detections.extend(results)
                 
@@ -117,12 +143,14 @@ def process_video_background(job_id: str, file_path: str, camera_id: str, db: Se
             
         cap.release()
         
+        resolved_camera_id = _resolve_camera_id(db, camera_id)
         # Save detections
         for res in all_detections:
+            plate_num = _ensure_vehicle(db, res.get("plate_number"))
             det_record = Detection(
                 detection_id=res["detection_id"],
-                camera_id=res["camera_id"],
-                plate_number=res.get("plate_number"),
+                camera_id=resolved_camera_id,
+                plate_number=plate_num,
                 raw_ocr_text=res.get("raw_ocr_text"),
                 normalized_plate_number=res.get("normalized_plate_number"),
                 detection_confidence=res.get("plate_detection_confidence"),
@@ -130,6 +158,7 @@ def process_video_background(job_id: str, file_path: str, camera_id: str, db: Se
                 quality_score=res.get("quality_score"),
                 overall_confidence=res.get("overall_confidence"),
                 confidence_level=res.get("confidence_level"),
+                plate_crop_path=res.get("plate_crop_url"),
                 format_valid=res.get("format_valid"),
                 processing_mode=res.get("processing_mode"),
                 review_status=res.get("review_status")
@@ -150,14 +179,17 @@ def process_video_background(job_id: str, file_path: str, camera_id: str, db: Se
             run.error_message = str(e)
             run.end_time = datetime.now(timezone.utc)
             db.commit()
+    finally:
+        db.close()
 
 @router.post("/process-video", response_model=ProcessingJobResponse)
-async def process_video(background_tasks: BackgroundTasks, file: UploadFile = File(...), camera_id: str = "CAM_UPLOAD", db: Session = Depends(get_db)):
-    ext = Path(file.filename).suffix.lower()
+async def process_video(background_tasks: BackgroundTasks, file: UploadFile = File(...), camera_id: str = Form("CAM_UPLOAD"), db: Session = Depends(get_db)):
+    filename = file.filename or "upload.mp4"
+    ext = Path(filename).suffix.lower()
     if ext not in ALLOWED_VIDEO_EXT:
         raise HTTPException(status_code=400, detail="Invalid video extension.")
         
-    safe_name = secure_filename(file.filename)
+    safe_name = secure_filename(filename)
     file_path = UPLOAD_DIR / safe_name
     
     with open(file_path, "wb") as buffer:
@@ -168,15 +200,15 @@ async def process_video(background_tasks: BackgroundTasks, file: UploadFile = Fi
     run = ProcessingRun(
         job_id=job_id,
         source_type="VIDEO_UPLOAD",
-        source_name=file.filename,
+        source_name=filename,
         processing_status="QUEUED"
     )
     db.add(run)
     db.commit()
     
-    background_tasks.add_task(process_video_background, job_id, str(file_path), camera_id, db)
+    background_tasks.add_task(process_video_background, job_id, str(file_path), camera_id)
     
-    return {"job_id": job_id, "status": "QUEUED", "source_name": file.filename, "message": "Video queued for processing"}
+    return {"job_id": job_id, "status": "QUEUED", "source_name": filename, "message": "Video queued for processing"}
 
 @router.get("/jobs/{job_id}", response_model=JobStatusResponse)
 def get_job_status(job_id: str, db: Session = Depends(get_db)):
@@ -212,7 +244,8 @@ def review_detection(detection_id: str, request: ReviewRequest, db: Session = De
     )
     db.add(action)
     
-    if request.action == "CORRECT" and request.corrected_plate_number:
+    if request.action.upper() in ("CORRECT", "CORRECTED") and request.corrected_plate_number:
+        _ensure_vehicle(db, request.corrected_plate_number)
         det.normalized_plate_number = request.corrected_plate_number
         det.plate_number = request.corrected_plate_number
         

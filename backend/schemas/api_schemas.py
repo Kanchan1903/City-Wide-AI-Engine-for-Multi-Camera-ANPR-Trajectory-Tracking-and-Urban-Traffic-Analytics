@@ -7,14 +7,15 @@ from models.all_models import CameraStatus, VehicleType, ConfidenceLevel, AlertT
 # Camera Schemas
 class CameraBase(BaseModel):
     id: str
+    camera_id: Optional[str] = None
     name: str
     latitude: float
     longitude: float
-    location_name: Optional[str] = None
+    location: Optional[str] = None
     road_name: Optional[str] = None
     direction: Optional[str] = None
     status: Optional[CameraStatus] = CameraStatus.OFFLINE
-    source_type: Optional[str] = 'DemoVideoSource'
+    stream_type: Optional[str] = 'DemoVideoSource'
 
 class CameraCreate(CameraBase):
     pass

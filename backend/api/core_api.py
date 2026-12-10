@@ -16,9 +16,15 @@ def get_cameras(db: Session = Depends(get_db), current_user: User = Depends(get_
 
 @router.post("/cameras", response_model=CameraResponse)
 def create_camera(camera_in: CameraCreate, db: Session = Depends(get_db), current_user: User = Depends(require_role([UserRole.ADMIN]))):
+    existing = db.query(Camera).filter(Camera.id == camera_in.id).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="Camera ID already exists")
+    camera_data = camera_in.model_dump()
+    if not camera_data.get("camera_id"):
+        camera_data["camera_id"] = camera_data["id"]
     # Setup PostGIS point string based on lat/lon
     geom_str = f"SRID=4326;POINT({camera_in.longitude} {camera_in.latitude})"
-    db_camera = Camera(**camera_in.dict(), geom=geom_str)
+    db_camera = Camera(**camera_data, geom=geom_str)
     db.add(db_camera)
     db.commit()
     db.refresh(db_camera)

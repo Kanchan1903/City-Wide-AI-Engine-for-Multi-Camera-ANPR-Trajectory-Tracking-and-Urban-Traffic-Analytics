@@ -1,5 +1,4 @@
-import React, { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useRef, useEffect } from 'react';
 import { useStore } from '../store/store';
 import type { Detection } from '../store/store';
 import { Upload, Image as ImageIcon, Video, Play, Loader2, Search, Map, Bell, ScanLine } from 'lucide-react';
@@ -14,17 +13,23 @@ export default function ANPRDemo() {
  const [results, setResults] = useState<any[]>([]);
  const fileInputRef = useRef<HTMLInputElement>(null);
  
- const navigate = useNavigate();
- const { addDetection, openVehicleDrawer } = useStore();
+ const { addDetection } = useStore();
+
+ useEffect(() => {
+  return () => {
+   if (previewUrl) URL.revokeObjectURL(previewUrl);
+  };
+ }, [previewUrl]);
 
  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
- if (e.target.files && e.target.files[0]) {
- const file = e.target.files[0];
- setSelectedFile(file);
- const objectUrl = URL.createObjectURL(file);
- setPreviewUrl(objectUrl);
- setResults([]); // reset
- }
+  if (e.target.files && e.target.files[0]) {
+   const file = e.target.files[0];
+   if (previewUrl) URL.revokeObjectURL(previewUrl);
+   setSelectedFile(file);
+   const objectUrl = URL.createObjectURL(file);
+   setPreviewUrl(objectUrl);
+   setResults([]); // reset
+  }
  };
 
  const handleProcess = async () => {
@@ -44,6 +49,32 @@ export default function ANPRDemo() {
 
  let data: any[];
  try {
+ const isVideo = selectedFile.type.startsWith('video/') || /\.(mp4|avi|mkv)$/i.test(selectedFile.name);
+ if (isVideo) {
+ const response = await fetch(`${apiBase}/api/anpr/process-video`, {
+ method: 'POST',
+ body: formData,
+ signal: controller.signal
+ });
+ clearTimeout(timeoutId);
+ if (!response.ok) throw new Error(`API Error: ${response.status}`);
+ const job = await response.json();
+ let status = job.status;
+ for (let attempt = 0; attempt < 30 && (status === 'QUEUED' || status === 'PROCESSING'); attempt++) {
+  await new Promise(r => setTimeout(r, 1000));
+  const statusRes = await fetch(`${apiBase}/api/anpr/jobs/${job.job_id}`);
+  if (statusRes.ok) {
+   const statusData = await statusRes.json();
+   status = statusData.status;
+  }
+ }
+ if (status === 'FAILED') {
+  data = [{ processing_mode: 'FAILED', raw_ocr_text: 'Video processing failed.' }];
+ } else {
+  const detRes = await fetch(`${apiBase}/api/anpr/detections?limit=10`);
+  data = detRes.ok ? await detRes.json() : [];
+ }
+ } else {
  const response = await fetch(`${apiBase}/api/anpr/process-image`, {
  method: 'POST',
  body: formData,
@@ -52,6 +83,7 @@ export default function ANPRDemo() {
  clearTimeout(timeoutId);
  if (!response.ok) throw new Error(`API Error: ${response.status}`);
  data = await response.json();
+ }
   } catch (fetchErr: any) {
   clearTimeout(timeoutId);
   console.error("Backend API request timed out or unavailable.", fetchErr);
@@ -70,7 +102,7 @@ export default function ANPRDemo() {
  data.forEach((res: any) => {
  if (res.processing_mode !== 'FAILED' && res.plate_number) {
  const state = useStore.getState();
- const cam = state.cameras.find(c => c.id === res.camera_id);
+ const cam = state.cameras.find(c => c.id === res.camera_id || c.id === res.camera_id?.replace('_', '-'));
  const veh = state.vehicles[res.plate_number] || { type: 'Car', color: 'White' };
  
  const newDetection: Detection = {

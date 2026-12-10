@@ -28,6 +28,7 @@ def startup_event():
     try:
         from database.database import engine, Base
         import models.all_models
+        import models.processing_models
         Base.metadata.create_all(bind=engine)
         logger.info("Database tables initialized successfully.")
     except Exception as e:
