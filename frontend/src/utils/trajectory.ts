@@ -198,7 +198,7 @@ export function smoothTrajectoryKalman(matchedDetections: Detection[]): KalmanDe
 export function buildTrajectory(
  targetPlate: string,
  detections: Detection[],
- cameras: Camera[]
+ _cameras: Camera[]
 ): Detection[] {
  const normalizedTarget = targetPlate.trim().toUpperCase();
 

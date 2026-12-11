@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { 
- Shield, Camera, MapPin, Activity, AlertTriangle, 
- BarChart3, Play, ChevronRight, Car, Video, 
- Crosshair, Radio, CheckCircle2, AlertCircle
+ Camera, MapPin, Activity, AlertTriangle, 
+ ChevronRight, Video, 
+ AlertCircle
 } from 'lucide-react';
 import TopNav from '../components/TopNav';
 import { useStore } from '../store/store';

@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { useStore } from '../store/store';
-import { Video, Search, MapPin, Activity, AlertTriangle, ShieldCheck } from 'lucide-react';
+import { Video, Search, MapPin, Activity, ShieldCheck } from 'lucide-react';
 import { Badge } from '../components/ui/Badge';
-import { Card, CardHeader, CardContent } from '../components/ui/Card';
+import { Card } from '../components/ui/Card';
 
 export default function CameraNetworkView() {
  const { cameras, openCameraModal } = useStore();

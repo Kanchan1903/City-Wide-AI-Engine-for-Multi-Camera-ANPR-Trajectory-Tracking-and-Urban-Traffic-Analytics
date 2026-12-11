@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../store/store';
 import CityMap from '../components/traffic/CityMap';
 import { Search, Map as MapIcon, Route, Clock, Navigation } from 'lucide-react';
 import { buildTrajectory } from '../utils/trajectory';
-import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
 
@@ -24,18 +23,17 @@ export default function VehicleRoutes() {
  const { vehicles, detections, cameras } = useStore();
  const [searchParams] = useSearchParams();
  
- // Read plate from URL, fallback to default
- const [searchTerm, setSearchTerm] = useState(searchParams.get('plate') || 'MH12AB1234');
+ const urlPlate = searchParams.get('plate');
+ const [prevUrlPlate, setPrevUrlPlate] = useState(urlPlate);
+ const [searchTerm, setSearchTerm] = useState(urlPlate || 'MH12AB1234');
  const [routeProgress, setRouteProgress] = useState(100);
  const [selectedArea, setSelectedArea] = useState<string>('all');
 
  // If the URL changes while we are on the page, update the tracking
- useEffect(() => {
- const plate = searchParams.get('plate');
- if (plate) {
- setSearchTerm(plate);
+ if (urlPlate && urlPlate !== prevUrlPlate) {
+ setPrevUrlPlate(urlPlate);
+ setSearchTerm(urlPlate);
  }
- }, [searchParams]);
 
  const normalizedSearch = searchTerm.trim().toUpperCase();
  const vehicle = vehicles[normalizedSearch];

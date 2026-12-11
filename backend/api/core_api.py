@@ -47,7 +47,7 @@ def add_to_blacklist(blacklist_in: BlacklistCreate, db: Session = Depends(get_db
     existing = db.query(Blacklist).filter(Blacklist.plate_number == blacklist_in.plate_number).first()
     if existing:
         raise HTTPException(status_code=400, detail="Plate already blacklisted")
-    db_item = Blacklist(**blacklist_in.dict(), created_by=current_user.id)
+    db_item = Blacklist(**blacklist_in.model_dump(), created_by=current_user.id)
     db.add(db_item)
     db.commit()
     db.refresh(db_item)

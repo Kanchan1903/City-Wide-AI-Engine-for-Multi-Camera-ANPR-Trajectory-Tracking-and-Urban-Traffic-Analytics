@@ -6,8 +6,8 @@ import {
   Search, ChevronLeft, ChevronRight
 } from 'lucide-react';
 import { 
-  BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
-  PieChart, Pie, Cell, LineChart, Line, CartesianGrid, Area, AreaChart
+  XAxis, YAxis, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell, CartesianGrid, Area, AreaChart
 } from 'recharts';
 
 const volumeTrendDataMap = {
@@ -63,7 +63,7 @@ const getTimeAgo = (ts: number) => {
 };
 
 export default function DashboardView() {
-  const { stats, alerts, cameras, detections, vehicles, closeVehicleDrawer } = useStore();
+  const { stats, alerts, cameras, closeVehicleDrawer } = useStore();
   const [activeTab, setActiveTab] = useState<'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY'>('MONTHLY');
 
   useEffect(() => {

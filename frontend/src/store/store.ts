@@ -147,7 +147,7 @@ const initialDetections: Detection[] = [
  { id: 'd20', plate: 'MH12AT8888', cameraId: 'CAM_001', location: 'Hinjawadi', latitude: 18.559, longitude: 73.786, timestamp: '18:30:00', vehicleType: 'Auto', vehicleColor: 'Yellow', confidence: 0.89, direction: 'Northbound', plateImg: '/plate_mh14.png', vehicleImg: '/veh_mh14.png' },
 ];
 
-export const useStore = create<AppState>((set, get) => ({
+export const useStore = create<AppState>((set) => ({
  cameras: initialCameras,
  vehicles: initialVehicles,
  detections: initialDetections,

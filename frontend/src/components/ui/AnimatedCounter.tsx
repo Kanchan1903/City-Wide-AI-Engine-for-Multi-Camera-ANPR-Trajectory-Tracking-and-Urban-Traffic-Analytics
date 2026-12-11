@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { motion, useSpring, useTransform } from 'framer-motion';
 
 interface AnimatedCounterProps {
@@ -7,7 +7,7 @@ interface AnimatedCounterProps {
  className?: string;
 }
 
-export function AnimatedCounter({ value, direction = 'up', className }: AnimatedCounterProps) {
+export function AnimatedCounter({ value, direction: _direction = 'up', className }: AnimatedCounterProps) {
  const spring = useSpring(0, {
  mass: 1,
  stiffness: 75,

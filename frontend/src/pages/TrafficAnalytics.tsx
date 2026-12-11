@@ -1,15 +1,27 @@
 import React, { useState } from 'react';
 import { 
- BarChart3, Calendar, Map, Activity, 
- TrendingUp, Clock, AlertTriangle, Info
+ BarChart3, Map, Activity, 
+ Clock, AlertTriangle, Info
 } from 'lucide-react';
 import { 
- BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
- PieChart, Pie, Cell, LineChart, Line, CartesianGrid, AreaChart, Area, Legend
+ XAxis, YAxis, Tooltip, ResponsiveContainer,
+ PieChart, Pie, Cell, CartesianGrid, AreaChart, Area, Legend
 } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { useStore } from '../store/store';
 import CityMap from '../components/traffic/CityMap';
+
+const CustomTooltip = ({ active, payload }: any) => {
+  if (active && payload && payload.length) {
+    return (
+      <div className="bg-[#081221] border border-[#1e3a5f] p-3 rounded-lg shadow-xl">
+        <p className="text-white font-bold text-sm mb-1">{`${payload[0].payload.name}`}</p>
+        <p className="text-cyan-400 font-bold text-xs">{`${payload[0].value} Detected`}</p>
+      </div>
+    );
+  }
+  return null;
+};
 
 export default function TrafficAnalytics() {
  const { vehicles, detections, cameras } = useStore();
@@ -176,19 +188,7 @@ export default function TrafficAnalytics() {
    return data;
  }, [detections, zoneFilter, getCameraZone]);
 
- const CustomTooltip = ({ active, payload, label }: any) => {
-   if (active && payload && payload.length) {
-     return (
-       <div className="bg-[#081221] border border-[#1e3a5f] p-3 rounded-lg shadow-xl">
-         <p className="text-white font-bold text-sm mb-1">{`${payload[0].payload.name}`}</p>
-         <p className="text-cyan-400 font-bold text-xs">{`${payload[0].value} Detected`}</p>
-       </div>
-     );
-   }
-   return null;
- };
-
- const renderCustomLegend = (props: any) => {
+  const renderCustomLegend = (props: any) => {
    const { payload } = props;
    return (
      <div className="flex flex-col gap-2 justify-center">

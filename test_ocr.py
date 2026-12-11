@@ -7,7 +7,7 @@ sys.path.append(r"d:\SIH_2026\backend")
 
 from services.ocr.ocr_service import OCRService
 
-def test():
+def run_ocr_check():
     uploads_dir = r"d:\SIH_2026\backend\data\uploads"
     from services.detection.yolo_service import YoloService
     yolo = YoloService()
@@ -40,4 +40,4 @@ def test():
 
 
 if __name__ == "__main__":
-    test()
+    run_ocr_check()

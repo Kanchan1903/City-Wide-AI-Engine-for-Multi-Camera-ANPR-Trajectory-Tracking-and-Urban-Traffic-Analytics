@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useStore } from '../store/store';
-import { X, Map, Camera, FileText, Flag, Clock } from 'lucide-react';
+import { X, Map, Camera, Flag, Clock } from 'lucide-react';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
 import { useNavigate } from 'react-router-dom';
@@ -117,7 +117,7 @@ export default function VehicleIntelligenceDrawer() {
  
  <div className="relative border-l-2 border-blue-100 ml-3 space-y-6">
  {history.length > 0 ? (
- history.map((det, i) => {
+ history.map((det) => {
  const cam = cameras.find(c => c.id === det.cameraId);
  const isSelected = selectedDetection?.id === det.id;
  

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../store/store';
 import { getEditDistance } from '../utils/trajectory';
-import { Search, Filter, Calendar, Clock, Camera, ChevronRight, X, AlertTriangle, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Search, Calendar, Clock, Camera, ChevronRight, X, AlertTriangle, ShieldCheck, AlertCircle } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';

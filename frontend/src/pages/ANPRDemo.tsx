@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useStore } from '../store/store';
 import type { Detection } from '../store/store';
-import { Upload, Image as ImageIcon, Video, Play, Loader2, Search, Map, Bell, ScanLine } from 'lucide-react';
+import { Upload, Image as ImageIcon, Play, Loader2, ScanLine } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';

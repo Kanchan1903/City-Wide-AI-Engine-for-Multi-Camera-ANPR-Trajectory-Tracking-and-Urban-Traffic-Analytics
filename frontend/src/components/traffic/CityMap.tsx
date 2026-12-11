@@ -4,7 +4,6 @@ import './leaflet-setup';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import 'leaflet.heat';
-import axios from 'axios';
 
 // Fix Leaflet default icon issues
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -112,36 +111,30 @@ const FocusLocation = ({ focusLocation }: { focusLocation?: [number, number] }) 
 };
 
 const CityMap = ({ layers, routePath, routeSequence, timeOfDay, routeProgress = 100, focusLocation, customHeatmapData }: { layers?: any, routePath?: [number, number][], routeSequence?: any[], timeOfDay?: number, routeProgress?: number, focusLocation?: [number, number], customHeatmapData?: [number, number, number][] }) => {
- const [heatmapData, setHeatmapData] = useState<any[]>([]);
- const [congestionData, setCongestionData] = useState<any[]>([]);
+ const [generatedHeatmap, setGeneratedHeatmap] = useState<any[]>(() => generateMockHeatmapPoints(timeOfDay));
+ const [prevTimeOfDay, setPrevTimeOfDay] = useState(timeOfDay);
  const [detailedRoute, setDetailedRoute] = useState<[number, number][] | null>(null);
  const { openCameraModal, openVehicleDrawer, cameras } = useStore();
 
+ if (timeOfDay !== prevTimeOfDay) {
+ setPrevTimeOfDay(timeOfDay);
+ setGeneratedHeatmap(generateMockHeatmapPoints(timeOfDay));
+ }
+
+ const heatmapData = customHeatmapData ?? generatedHeatmap;
+ const congestionData = customHeatmapData
+ ? []
+ : (timeOfDay === undefined || (timeOfDay >= 9 && timeOfDay <= 11) || (timeOfDay >= 17 && timeOfDay <= 19)
+ ? mockCongestionData
+ : []);
+
  useEffect(() => {
- if (customHeatmapData) {
- setHeatmapData(customHeatmapData);
- setCongestionData([]); // Optional: could also pass custom congestion
+ if (customHeatmapData || timeOfDay !== undefined) {
  return;
  }
 
- // Generate Heatmap Data
- setHeatmapData(generateMockHeatmapPoints(timeOfDay));
- 
- // Generate Congestion Data based on time
- if (timeOfDay !== undefined) {
- if ((timeOfDay >= 9 && timeOfDay <= 11) || (timeOfDay >= 17 && timeOfDay <= 19)) {
- setCongestionData(mockCongestionData);
- } else {
- setCongestionData([]);
- }
- } else {
- setCongestionData(mockCongestionData);
- }
- 
- // Only set jitter interval if timeOfDay is NOT actively being controlled
- if (timeOfDay === undefined) {
  const interval = setInterval(() => {
- setHeatmapData(prev => {
+ setGeneratedHeatmap(prev => {
  const next = [...prev];
  for (let i = 0; i < 5; i++) {
  const idx = Math.floor(Math.random() * next.length);
@@ -152,17 +145,20 @@ const CityMap = ({ layers, routePath, routeSequence, timeOfDay, routeProgress = 
  });
  }, 18000);
  return () => clearInterval(interval);
- }
  }, [timeOfDay, customHeatmapData]);
 
  // Fetch detailed route from OSRM so line snaps to roads instead of being straight
  useEffect(() => {
- if (routePath && routePath.length > 1) {
+ if (!routePath || routePath.length <= 1) {
+ return;
+ }
+ let cancelled = false;
  // OSRM expects longitude,latitude
  const coordsString = routePath.map(p => `${p[1]},${p[0]}`).join(';');
  fetch(`https://router.project-osrm.org/route/v1/driving/${coordsString}?overview=full&geometries=geojson`)
  .then(res => res.json())
  .then(data => {
+ if (cancelled) return;
  if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
  // Convert GeoJSON [lng, lat] back to Leaflet [lat, lng]
  const mappedRoute = data.routes[0].geometry.coordinates.map((coord: number[]) => [coord[1], coord[0]]);
@@ -172,20 +168,20 @@ const CityMap = ({ layers, routePath, routeSequence, timeOfDay, routeProgress = 
  }
  })
  .catch(err => {
+ if (cancelled) return;
  console.error("OSRM Routing failed:", err);
  setDetailedRoute(routePath);
  });
- } else {
- setDetailedRoute(routePath || null);
- }
+ return () => {
+ cancelled = true;
+ };
  }, [routePath]);
 
  // Determine center based on route if provided
  const center = routePath && routePath.length > 0 ? routePath[0] : [18.5250, 73.8550] as [number, number];
 
- const displayRoute = detailedRoute 
- ? detailedRoute.slice(0, Math.max(1, Math.floor((routeProgress / 100) * detailedRoute.length))) 
- : (routePath ? routePath.slice(0, Math.max(1, Math.floor((routeProgress / 100) * routePath.length))) : []);
+ const activeRoute = routePath && routePath.length > 1 ? (detailedRoute ?? routePath) : routePath;
+ const displayRoute = activeRoute ? activeRoute.slice(0, Math.max(1, Math.floor((routeProgress / 100) * activeRoute.length))) : [];
 
  return (
  <div className="flex-1 z-0 relative w-full h-full">
